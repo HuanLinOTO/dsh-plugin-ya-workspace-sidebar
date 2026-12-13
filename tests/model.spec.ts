@@ -5,7 +5,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   applyPinned, deriveRecent, deriveWorkspaceGroups, deriveWorkspaceSessionGroups, deriveWorkspaceSessions,
   deriveWorkspaces, extractPinnedGroups, localMatches, RECENT_ROW_STRIDE, UNGROUPED, virtualWindow,
-  workspaceKeyForSession, type PendingInteractionMap, type SessionListView, type SessionRow,
+  workspaceKeyForSession, type PendingInteractionEntry, type PendingInteractionMap,
+  type SessionListView, type SessionRow,
 } from '../src/client/model.ts'
 
 const sid = (value: string) => value as SessionId
@@ -350,10 +351,10 @@ describe('deriveWorkspaceSessionGroups', () => {
   })
 
   it('surfaces pending interactions from the ui-session snapshot as row status', () => {
-    const pending = new Map<SessionId, { readonly pendingInteraction?: { readonly kind: string } }>([
-      [sid('a-new'), { pendingInteraction: { kind: 'approval' } }],
-      [sid('stray'), { pendingInteraction: { kind: 'plan-review' } }],
-      [sid('four'), { pendingInteraction: { kind: 'some-future-kind' } }],
+    const pending: PendingInteractionMap = new Map<SessionId, PendingInteractionEntry>([
+      [sid('a-new'), { pendingInteraction: { kind: 'approval' }, completionFailed: false }],
+      [sid('stray'), { pendingInteraction: { kind: 'plan-review' }, completionFailed: false }],
+      [sid('four'), { pendingInteraction: { kind: 'some-future-kind' }, completionFailed: false }],
     ])
     const rows = [
       session('a-old', 1), session('a-new', 9), session('b-one', 8),

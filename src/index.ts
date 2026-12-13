@@ -4,7 +4,8 @@
  * Two independent fixes for cold Session titles in the workspace sidebar:
  *
  * 1. The projection cache's write-behind can fail silently: `cache.write(session)`
- *    snapshots `sessionProjections.checkpoint(session)`, which can return
+ *    snapshots every registered state (`getStates()` since dsh 0.3.0; the
+ *    registry's `checkpoint` method is gone), which can return
  *    non-JSON-serializable values (live LLM state) during a turn, so `put()`
  *    throws and the fail-soft mandatory/throttle writes drop the row. On
  *    `session/title` we first retry the official write (it usually succeeds
@@ -59,8 +60,18 @@ interface TitlePayload {
 /** Minimal faces of the host services this workaround touches. */
 interface CacheFace {
   write(session: unknown): Promise<void>
-  cachedSnapshot(header: unknown): { values: Record<string, unknown> } | undefined
-  cachedPredecessorTitle(header: unknown): { values: Record<string, unknown> } | undefined
+}
+/**
+ * The zero-I/O projection read face (dsh 0.3.0 removed the cache's own
+ * `cachedSnapshot` / `cachedPredecessorTitle` facades; the registry serves the
+ * stored rows instead — `@deepseek-ai/dsh-session-projection`).
+ */
+interface ProjectionsFace {
+  getProjectionsFromCache(
+    header: unknown,
+    keys?: readonly string[],
+    options?: { acceptLowerFormatVersion?: boolean },
+  ): { values: Record<string, unknown> } | undefined
 }
 interface PersistenceFace {
   list(): Promise<readonly { header: { id: string; version: number; createdAt: number; cwd?: string; isSeeded: boolean } }[]>
@@ -112,6 +123,10 @@ function identityOf(header: { version?: number; createdAt?: number; cwd?: string
 
 export function apply(ctx: Context): void {
   const cache = ctx.get('sessionProjectionCache') as CacheFace | undefined
+  // Stored-row read face: dsh 0.3.0 removed the cache's own `cachedSnapshot` /
+  // `cachedPredecessorTitle`; the projection registry views the rows that
+  // `sessionData` decodes (`getProjectionsFromCache`).
+  const projections = ctx.get('sessionProjections') as ProjectionsFace | undefined
   let pending: Map<string, TitlePayload> = new Map()
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -163,8 +178,8 @@ export function apply(ctx: Context): void {
       for (const snapshot of snapshots) {
         const header = snapshot.header
         try {
-          const known = cache?.cachedSnapshot(header)?.values?.title
-            ?? cache?.cachedPredecessorTitle(header)?.values?.title
+          const known = projections?.getProjectionsFromCache(header, ['title'])?.values?.title
+            ?? projections?.getProjectionsFromCache(header, ['title'], { acceptLowerFormatVersion: true })?.values?.title
           if (typeof known === 'string' && known !== '') continue
           const observation = await query.observeSession(header.id, { projectionMode: 'all' })
           try {

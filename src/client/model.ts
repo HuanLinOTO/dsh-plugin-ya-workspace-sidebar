@@ -6,11 +6,13 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 /** Pending-interaction kinds surfaced as a row status dot. */
 export type PendingInteractionKind = 'approval' | 'plan-review' | 'question'
 
-/** Renderer-visible view of ui-session's unified Session status entries. */
+/** Renderer-visible view of ui-session-status's unified Session status entries. */
 export type PendingInteractionEntry = {
   readonly pendingInteraction?: { readonly kind: string }
-  /** dsh 0.1.7's ui-session status: an unread completion awaiting acknowledgement. */
+  /** Host reading record: an unread completion awaiting acknowledgement. */
   readonly completionUnread?: boolean
+  /** Latest unread completion ended with an execution error (required since dsh 0.2.3). */
+  readonly completionFailed: boolean
 }
 
 /** Pending-interaction snapshot consumed by the derive functions. */

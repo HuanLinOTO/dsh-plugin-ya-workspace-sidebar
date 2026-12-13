@@ -30,6 +30,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
             scope: 'root';
             owner: DirectoryFlowOwnerProps;
         };
+        'workspace.picker.directoryFlow': {
+            kind: 'single';
+            scope: 'root';
+            owner: DirectoryFlowOwnerProps;
+        };
     }
     interface LocaleNamespaceMap {
         'ya-workspace-sidebar': YaWorkspaceKey;
@@ -73,9 +78,13 @@ export type SidebarInjected = DirectoryInjected & {
     /** Pull one session's projection block (title included) without opening it. */
     refreshSessionProjections: (sessionId: SessionId) => Promise<void>;
     revealInExplorer: (cwd: string) => Promise<void>;
+    /** Clear the New Session failure notice after the browser showed it. */
+    dismissStartFailure: () => void;
     /** Current main-view Session (dsh 0.1.7-rc.1: owned by the uiWorkspace service). */
     hooks: {
         currentSession: HostObservable<SessionId | undefined>;
+        /** Message of the last refused New Session request (undefined = none). */
+        startFailure: HostObservable<string | undefined>;
     };
 };
 /** Full sidebar component props. */
@@ -83,6 +92,8 @@ export type SidebarProps = PropsRuntime<'sidebar.workspaces'> & PropsRenderSlots
     useDirectoryFlow: SnapshotSelectorHook<boolean>;
 } & {
     useCurrentSession: SnapshotSelectorHook<SessionId | undefined>;
+} & {
+    useStartFailure: SnapshotSelectorHook<string | undefined>;
 } & PropsLocale<'ya-workspace-sidebar'>;
 /** Conversation hero picker operations. */
 export type PickerInjected = DirectoryInjected & {

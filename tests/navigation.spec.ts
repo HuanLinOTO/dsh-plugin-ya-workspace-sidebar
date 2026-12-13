@@ -349,6 +349,46 @@ describe('uiWorkspace stand-in', () => {
     expect(sessions.create).toHaveBeenCalledTimes(2)
   })
 
+  it('surfaces a refused New Session click instead of a silent no-op', async () => {
+    // The click used to leave only a console warning: the browser saw nothing
+    // happen, so a refused create looked like a dead button.
+    const { navigation, sessions } = bench({ workspaces: workspaceState([workspace('alpha')]) })
+    await settle()
+    sessions.create.mockClear()
+    sessions.create.mockRejectedValue(new Error('agent-preset/not-found: gone'))
+    const seen: Array<string | undefined> = []
+    const stop = navigation.subscribeStartFailure(() => { seen.push(navigation.getStartFailure()) })
+    navigation.startSession(wid('alpha'))
+    await vi.waitFor(() => { expect(navigation.getStartFailure()).toContain('agent-preset/not-found') })
+    expect(seen.at(-1)).toContain('agent-preset/not-found')
+    navigation.dismissStartFailure()
+    expect(navigation.getStartFailure()).toBeUndefined()
+    expect(seen.at(-1)).toBeUndefined()
+    stop()
+  })
+
+  it('stops joining a connection that never settles', async () => {
+    // A create whose response never arrives must not poison every later click
+    // on the same Workspace until the page is reloaded.
+    const stuck = Promise.withResolvers<SessionId>()
+    const { navigation, sessions } = bench({ workspaces: workspaceState([workspace('alpha')]) })
+    await settle()
+    sessions.create.mockClear()
+    sessions.create.mockImplementation(async () => stuck.promise)
+    const clock = vi.spyOn(Date, 'now')
+    const base = 1_000_000
+    clock.mockReturnValue(base)
+    void navigation.connectWorkspace(wid('alpha'))
+    await settle()
+    void navigation.connectWorkspace(wid('alpha'))
+    await settle()
+    expect(sessions.create).toHaveBeenCalledTimes(1)
+    clock.mockReturnValue(base + 21_000)
+    void navigation.connectWorkspace(wid('alpha'))
+    await settle()
+    expect(sessions.create).toHaveBeenCalledTimes(2)
+  })
+
   it('forwards allowMigration to fork', async () => {
     const { navigation, sessions } = bench()
     await navigation.forkSession(sid('source'), undefined, { allowMigration: false })

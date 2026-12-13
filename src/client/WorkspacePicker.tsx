@@ -37,10 +37,6 @@ export function WorkspacePickFlow({
   const [flowOpen, setFlowOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const getAnchorRect = useCallback(
-    () => anchorRef?.current?.getBoundingClientRect() ?? null,
-    [anchorRef],
-  )
   useEffect(() => {
     if (flowOpen && !flowAvailable) setFlowOpen(false)
   }, [flowAvailable, flowOpen])
@@ -97,7 +93,7 @@ export function WorkspacePickFlow({
         onClose={onClose}
         side={side}
         portal
-        getAnchorRect={getAnchorRect}
+        {...(anchorRef === undefined ? {} : { anchorRef })}
       />
       {open && !onlyAdd && snapshot.phase === 'pending' && <div className="ya-status">{t('loading')}</div>}
       {renderDirectoryFlow(owner)}

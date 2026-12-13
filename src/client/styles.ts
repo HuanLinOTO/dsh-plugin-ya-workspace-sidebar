@@ -68,6 +68,9 @@ button.ya-crumb:hover { background:var(--dsw-alias-interactive-bg-hover); color:
 .ya-row.ya-unread .ya-row-title { font-weight:600; }
 .ya-pin-mark { flex:none; display:inline-flex; color:var(--dsw-alias-label-tertiary); }
 .ya-row.ya-pinned .ya-pin-mark { color:var(--dsw-alias-label-secondary); }
+.ya-start-failure { flex:none; display:flex; align-items:center; gap:6px; margin:0 2px 8px; padding:6px 6px 6px 10px; box-sizing:border-box; border:1px solid var(--dsw-alias-border-danger, var(--dsw-alias-border-l2)); border-radius:10px; background:var(--dsw-alias-bg-danger, transparent); color:var(--dsw-alias-label-primary); font-size:12px; line-height:1.4; }
+.ya-start-failure-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ya-start-failure-title { margin-right:6px; color:var(--dsw-alias-label-danger, var(--dsw-alias-label-secondary)); }
 `
 
 /** Install the stylesheet and return its disposer. */

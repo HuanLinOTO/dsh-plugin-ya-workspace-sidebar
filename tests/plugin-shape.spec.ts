@@ -18,6 +18,15 @@ describe('plugin shape', () => {
     expect(patch).toContain("name: '@huanlin/dsh-plugin-ya-workspace-sidebar'")
   })
 
+  it('keeps the third directory-flow hole alive that the disabled ui-workspace used to declare', () => {
+    // dsh 0.2.3: ui-directory-picker-browse registers into all three holes as one
+    // transactional effect; with ui-workspace disabled the picker hole has no other
+    // declarer, and a missing hole stalls the whole set, which is exactly the
+    // disappearing add-workspace button.
+    const source = readFileSync(fileURLToPath(new URL('../src/client/index.ts', import.meta.url)), 'utf8')
+    expect(source).toContain("'workspace.picker.directoryFlow': { kind: 'single', scope: 'root' }")
+  })
+
   it('keeps top-level inject empty so the title-cache fix works without a webServer', () => {
     // The routes mount through the runtime ctx.inject(['webServer'], ...) inside
     // apply; a top-level declaration would park the whole plugin (including the

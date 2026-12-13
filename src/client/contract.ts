@@ -14,6 +14,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 // Type-only: pulls ui-session's GlobalStandardProps merge (useSessions /
 // useSessionPendingInteraction) into PropsRuntime.
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+// Type-only: pulls the session-status GlobalStandardProps merge (useSessionStatus)
+// and the `uiSession.sessionStatus` Context merge. Declared explicitly because
+// this bundle disables ui-workspace, whose types used to carry it transitively.
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { YaWorkspaceKey } from './locales.ts'
 
 /** Directory-picker conversation owned by each trigger surface. */
@@ -36,6 +40,10 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
     'sidebar.workspaces.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
     'conversation.hero.workspace.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
+    // dsh 0.2.3 folded the official picker's hole into ui-directory-picker-browse's
+    // one transactional registration; the disabled ui-workspace no longer declares
+    // it, so this bundle keeps the declaration alive (see client/index.ts).
+    'workspace.picker.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
   }
 
   interface LocaleNamespaceMap {
@@ -80,9 +88,13 @@ export type SidebarInjected = DirectoryInjected & {
   /** Pull one session's projection block (title included) without opening it. */
   refreshSessionProjections: (sessionId: SessionId) => Promise<void>
   revealInExplorer: (cwd: string) => Promise<void>
+  /** Clear the New Session failure notice after the browser showed it. */
+  dismissStartFailure: () => void
   /** Current main-view Session (dsh 0.1.7-rc.1: owned by the uiWorkspace service). */
   hooks: {
     currentSession: HostObservable<SessionId | undefined>
+    /** Message of the last refused New Session request (undefined = none). */
+    startFailure: HostObservable<string | undefined>
   }
 }
 
@@ -92,6 +104,7 @@ export type SidebarProps = PropsRuntime<'sidebar.workspaces'>
   & Omit<SidebarInjected, 'hooks'>
   & { useDirectoryFlow: SnapshotSelectorHook<boolean> }
   & { useCurrentSession: SnapshotSelectorHook<SessionId | undefined> }
+  & { useStartFailure: SnapshotSelectorHook<string | undefined> }
   & PropsLocale<'ya-workspace-sidebar'>
 
 /** Conversation hero picker operations. */

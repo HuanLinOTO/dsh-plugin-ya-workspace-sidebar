@@ -64,6 +64,8 @@ export const zh = {
   copySessionDir: '复制任务路径',
   copyLogPath: '复制日志路径',
   copySessionId: '复制会话 ID',
+  createFailed: '无法新建会话',
+  dismiss: '关闭',
 } satisfies Record<string, string>
 
 export type YaWorkspaceKey = keyof typeof zh
@@ -133,6 +135,8 @@ export const en = {
   copySessionDir: 'Copy task path',
   copyLogPath: 'Copy log path',
   copySessionId: 'Copy session ID',
+  createFailed: 'Couldn’t start a session',
+  dismiss: 'Dismiss',
 } satisfies Record<YaWorkspaceKey, string>
 
 export const NS = 'ya-workspace-sidebar'

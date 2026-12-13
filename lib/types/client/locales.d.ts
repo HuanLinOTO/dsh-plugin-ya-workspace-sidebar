@@ -64,6 +64,8 @@ export declare const zh: {
     copySessionDir: string;
     copyLogPath: string;
     copySessionId: string;
+    createFailed: string;
+    dismiss: string;
 };
 export type YaWorkspaceKey = keyof typeof zh;
 export declare const en: {
@@ -131,5 +133,7 @@ export declare const en: {
     copySessionDir: string;
     copyLogPath: string;
     copySessionId: string;
+    createFailed: string;
+    dismiss: string;
 };
 export declare const NS = "ya-workspace-sidebar";

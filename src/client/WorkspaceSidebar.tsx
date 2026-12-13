@@ -25,6 +25,7 @@ import {
 } from './settings.ts'
 import { VirtualRecentList } from './VirtualRecentList.tsx'
 import { WorkspacePickFlow } from './WorkspacePicker.tsx'
+import { createTitleBackfill, rowNeedsTitle, type TitleBackfill } from './title-backfill.ts'
 
 const SEARCH_DEBOUNCE_MS = 250
 const SEARCH_MAX = 500
@@ -97,11 +98,13 @@ interface SessionRowProps {
   onOpenMenu: (row: SessionRow) => void
   onReveal: (cwd: string) => void
   onCopy: (text: string) => void
+  /** Attaches the row element to the sidebar's title-visibility observer. */
+  nodeRef?: (node: HTMLDivElement | null) => void
 }
 
 function SessionItem({
   row, current, now, open, rename, fork, archive, t, context, actionMode,
-  pinned, unread, paths, onOpenMenu, onReveal, onCopy,
+  pinned, unread, paths, onOpenMenu, onReveal, onCopy, nodeRef,
 }: SessionRowProps) {
   const [menuOpenButton, setMenuOpenButton] = useState(false)
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
@@ -116,6 +119,7 @@ function SessionItem({
   return (
     <div
       className={`ya-row${row.id === current ? ' ya-selected' : ''}${menuOpen ? ' ya-menu-open' : ''}${unread ? ' ya-unread' : ''}${pinned ? ' ya-pinned' : ''}`}
+      ref={nodeRef}
       role="treeitem"
       aria-selected={row.id === current}
       onClick={() => { open(row.id) }}
@@ -168,18 +172,21 @@ function SessionItem({
               if (id === 'archive') archive(row.id)
             }}
             portal
-            closeOnPointerLeave={menuAt === null}
-            {...(menuAt === null ? {} : { getAnchorRect: () => new DOMRect(menuAt.x, menuAt.y, 0, 0) })}
-            anchor={(
-              <button
-                type="button"
-                className="ya-icon-button"
-                aria-label={`${title} actions`}
-                onClick={(event) => { event.stopPropagation(); onOpenMenu(row); setMenuOpenButton(value => !value) }}
-              >
-                <IconEllipsisOutlineRegular />
-              </button>
-            )}
+            {...(menuAt === null
+              ? {
+                closeOnPointerLeave: true,
+                anchor: (
+                  <button
+                    type="button"
+                    className="ya-icon-button"
+                    aria-label={`${title} actions`}
+                    onClick={(event) => { event.stopPropagation(); onOpenMenu(row); setMenuOpenButton(value => !value) }}
+                  >
+                    <IconEllipsisOutlineRegular />
+                  </button>
+                ),
+              }
+              : { anchor: null, anchorPoint: menuAt, contextual: true })}
           />
         </span>
       )}
@@ -247,8 +254,9 @@ function WorkspaceItem({ row, enter, create, reveal, copy, rename, remove, now, 
             if (id === 'delete') remove()
           }}
           portal
-          getAnchorRect={() => new DOMRect(menuAt.x, menuAt.y, 0, 0)}
-          anchor={<span aria-hidden="true" />}
+          anchor={null}
+          anchorPoint={menuAt}
+          contextual
         />
       )}
     </div>
@@ -269,6 +277,7 @@ export function WorkspaceSidebar(props: SidebarProps) {
     open, searchSessions, searchResultLimit, renameSession, forkSession, renameWorkspace,
     deleteWorkspace, archiveSession, createWorkspace, useDirectoryFlow, renderSlot, t,
     resolveSessionPaths, revealInExplorer, refreshSessionProjections,
+    useStartFailure, dismissStartFailure,
   } = props
   const sessions = useSessions(state => state)
   // dsh 0.1.7-rc.1: the selected Session moved out of SessionListState into the
@@ -304,22 +313,6 @@ export function WorkspaceSidebar(props: SidebarProps) {
     () => deriveRecent(sessionsView, workspaces, archived, pendingInteractions, Number.MAX_SAFE_INTEGER),
     [archived, pendingInteractions, sessionsView, workspaces],
   )
-  // Cold rows carry no durable title until the host folds their log. Ask the
-  // controller for the exact projection once per session per mount: the
-  // returned 'sequenced' block lands in the shared store, re-rendering the row
-  // with the real title (and, on the host, feeding the projection cache).
-  const titleRequested = useRef(new Set<SessionId>())
-  useEffect(() => {
-    for (const row of allRows) {
-      if (row.blank || row.title !== '' || titleRequested.current.has(row.id)) continue
-      titleRequested.current.add(row.id)
-      refreshSessionProjections(row.id).catch(() => {
-        // A failed read (not found, migration, offline) may retry on the next
-        // store change; refreshProjections dedupes in-flight reads itself.
-        titleRequested.current.delete(row.id)
-      })
-    }
-  }, [allRows, refreshSessionProjections])
   // Full recency list; the block virtualizes instead of capping at five rows.
   // Pinned rows lift to the front (browser-local ordering overlay).
   const recent = useMemo(
@@ -407,6 +400,71 @@ export function WorkspaceSidebar(props: SidebarProps) {
     return [...byId.values()].slice(0, searchResultLimit)
   }, [allRows, normalizedQuery, remote, searchResultLimit])
 
+  // Cold rows carry no durable title until the Host folds their log, and one
+  // fold reads a whole Session log. Ask only for rows the browser can see
+  // (plus a pre-scroll margin) and keep two folds in flight: asking once per
+  // listed Session is what stalled the first paint behind hundreds of
+  // concurrent projection reads.
+  const rowsById = useMemo(() => {
+    const index = new Map<SessionId, SessionRow>()
+    for (const row of allRows) index.set(row.id, row)
+    for (const row of levelRows) index.set(row.id, row)
+    for (const group of levelGroups) for (const row of group.rows) index.set(row.id, row)
+    for (const row of levelPinned.pinned) index.set(row.id, row)
+    for (const group of levelPinned.groups) for (const row of group.rows) index.set(row.id, row)
+    for (const row of searchRows) index.set(row.id, row)
+    return index
+  }, [allRows, levelRows, levelGroups, levelPinned, searchRows])
+  const rowsByIdRef = useRef(rowsById)
+  rowsByIdRef.current = rowsById
+  const backfill = useRef<TitleBackfill | null>(null)
+  useEffect(() => {
+    const queue = createTitleBackfill({ request: refreshSessionProjections })
+    backfill.current = queue
+    return () => {
+      queue.dispose()
+      backfill.current = null
+    }
+  }, [refreshSessionProjections])
+  const titleObserver = useRef<IntersectionObserver | null>(null)
+  const titleNodes = useRef(new WeakMap<Element, SessionId>())
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver((entries) => {
+      const shown: SessionRow[] = []
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const id = titleNodes.current.get(entry.target)
+        if (id === undefined) continue
+        observer.unobserve(entry.target)
+        const row = rowsByIdRef.current.get(id)
+        if (row !== undefined) shown.push(row)
+      }
+      if (shown.length > 0) backfill.current?.observe(shown)
+    }, { rootMargin: '200px 0px' })
+    titleObserver.current = observer
+    return () => {
+      observer.disconnect()
+      titleObserver.current = null
+    }
+  }, [])
+  // One ref callback per Session: React re-runs inline refs on every render,
+  // and each run would otherwise re-arm the observer for the same element.
+  const titleRefs = useRef(new Map<SessionId, (node: HTMLDivElement | null) => void>())
+  const titleRef = (row: SessionRow): ((node: HTMLDivElement | null) => void) => {
+    const cached = titleRefs.current.get(row.id)
+    if (cached !== undefined) return cached
+    const attach = (node: HTMLDivElement | null): void => {
+      if (node === null) return
+      const current = rowsByIdRef.current.get(row.id) ?? row
+      if (!rowNeedsTitle(current)) return
+      titleNodes.current.set(node, row.id)
+      titleObserver.current?.observe(node)
+    }
+    titleRefs.current.set(row.id, attach)
+    return attach
+  }
+
   const [pickerOpen, setPickerOpen] = useState(false)
   const pickerAnchor = useRef<HTMLButtonElement>(null)
   const [recentCollapsed, setRecentCollapsed] = useState(false)
@@ -418,6 +476,8 @@ export function WorkspaceSidebar(props: SidebarProps) {
   const [deleteTarget, setDeleteTarget] = useState<WorkspaceRow | null>(null)
   const [actionMode, setActionModeState] = useState<SessionActionMode>(() => getActionMode())
   const [sessionDeleteTarget, setSessionDeleteTarget] = useState<SessionRow | null>(null)
+  // A New Session the Host refused: the click would otherwise look dead.
+  const startFailure = useStartFailure(value => value)
 
   useEffect(() => subscribeActionMode(() => setActionModeState(getActionMode())), [])
 
@@ -577,6 +637,7 @@ export function WorkspaceSidebar(props: SidebarProps) {
       unread={unreadSet.has(row.id)}
       paths={pathsCache.current.get(row.id)}
       onOpenMenu={prefetchPaths}
+      nodeRef={titleRef(row)}
       onReveal={reveal}
       onCopy={copy}
     />
@@ -621,6 +682,23 @@ export function WorkspaceSidebar(props: SidebarProps) {
         {wide && <input className="ya-search-input" value={query} maxLength={SEARCH_MAX} placeholder={t('searchPlaceholder')} onChange={event => { setQuery(sanitized(event.target.value)) }} />}
         {wide && query !== '' && <button type="button" className="ya-icon-button" aria-label={t('clearSearch')} onClick={() => { setQuery('') }}><IconCloseFillMedium /></button>}
       </div>
+
+      {startFailure !== undefined && (
+        <div className="ya-start-failure" role="alert">
+          <span className="ya-start-failure-text" title={startFailure}>
+            <span className="ya-start-failure-title">{t('createFailed')}</span>
+            {startFailure}
+          </span>
+          <button
+            type="button"
+            className="ya-icon-button"
+            aria-label={t('dismiss')}
+            onClick={() => { dismissStartFailure() }}
+          >
+            <IconCloseFillMedium />
+          </button>
+        </div>
+      )}
 
       {wide && (
         <div ref={bodyRef} className="ya-body">

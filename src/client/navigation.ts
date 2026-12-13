@@ -99,15 +99,26 @@ class SelectionStore implements HostObservable<SessionSelection> {
   }
 }
 
+/**
+ * A New Session request that never settled stops blocking later ones after
+ * this window; the abandoned attempt still lands in the list if it answers.
+ */
+const CONNECT_STALE_MS = 20_000
+
 /** Implements Workspace navigation and directory UI operations. */
 export class YaWorkspaceNavigation extends Service implements UiWorkspace {
   /** The latest in-flight connection per Workspace; a request joins it only when both name the same preset. */
   private readonly connecting = new Map<WorkspaceId, {
     readonly agentPreset: string | undefined
+    /** When the attempt started; ages an attempt that never settles. */
+    readonly startedAt: number
     readonly attempt: Promise<SessionId>
   }>()
   private readonly lifetime = new AbortController()
   private readonly selection = new SelectionStore()
+  /** Last New Session request the Host refused, shown by the sidebar. */
+  private startFailure: string | undefined
+  private readonly failureListeners = new Set<() => void>()
   private mainReference: SessionReference | undefined
 
   /**
@@ -139,6 +150,35 @@ export class YaWorkspaceNavigation extends Service implements UiWorkspace {
     return this.selection.subscribe(listener)
   }
 
+  /** @returns the last refused New Session request's message, or undefined. */
+  getStartFailure(): string | undefined {
+    return this.startFailure
+  }
+
+  /** Observe refusals of New Session requests (the sidebar notice). */
+  subscribeStartFailure(listener: () => void): () => void {
+    this.failureListeners.add(listener)
+    return () => { this.failureListeners.delete(listener) }
+  }
+
+  /** Clear the notice once the sidebar showed it. */
+  dismissStartFailure(): void {
+    if (this.startFailure === undefined) return
+    this.startFailure = undefined
+    for (const listener of [...this.failureListeners]) listener()
+  }
+
+  /**
+   * Publish a refused New Session request. Without this the only trace is a
+   * console warning, so a click that cannot create anything looks dead.
+   * @param reason - the Host, transport, or navigation error.
+   */
+  private reportStartFailure(reason: unknown): void {
+    const message = reason instanceof Error ? reason.message : String(reason)
+    this.startFailure = message.trim() === '' ? 'unknown error' : message
+    for (const listener of [...this.failureListeners]) listener()
+  }
+
   connectWorkspace(workspaceId: WorkspaceId, options: Pick<StartSessionOptions, 'agentPreset'> = {}): Promise<SessionId> {
     return this.connectBlank(workspaceId, options)
   }
@@ -154,14 +194,20 @@ export class YaWorkspaceNavigation extends Service implements UiWorkspace {
       .find(item => item.workspaceId === workspaceId)
     if (workspace === undefined) {
       throw new Error(`ya-workspace-sidebar: unknown workspace "${workspaceId}"`)
-    }
+    }
     const inflight = this.connecting.get(workspaceId)
-    if (inflight !== undefined && inflight.agentPreset === reuse.agentPreset) return inflight.attempt
+    if (inflight !== undefined && inflight.agentPreset === reuse.agentPreset) {
+      if (Date.now() - inflight.startedAt < CONNECT_STALE_MS) return inflight.attempt
+      // A create whose response never arrived (a half-open socket, a Host call
+      // that never returns) must not poison every later click on the same
+      // Workspace: past the stale window this request runs its own attempt.
+      if (this.connecting.get(workspaceId) === inflight) this.connecting.delete(workspaceId)
+    }
 
     const attempt = this.createInWorkspace(workspace, reuse).finally(() => {
       if (this.connecting.get(workspaceId)?.attempt === attempt) this.connecting.delete(workspaceId)
     })
-    this.connecting.set(workspaceId, { agentPreset: reuse.agentPreset, attempt })
+    this.connecting.set(workspaceId, { agentPreset: reuse.agentPreset, startedAt: Date.now(), attempt })
     return attempt
   }
 
@@ -311,7 +357,10 @@ export class YaWorkspaceNavigation extends Service implements UiWorkspace {
       this.prepareDraft(binding, draftOptions)
     } : undefined, agentPreset === undefined ? {} : { agentPreset })
     void opening.catch(
-      (reason: unknown) => { console.warn('ya-workspace-sidebar: new session failed:', reason) },
+      (reason: unknown) => {
+        console.warn('ya-workspace-sidebar: new session failed:', reason)
+        this.reportStartFailure(reason)
+      },
     )
   }
 
@@ -332,6 +381,14 @@ export class YaWorkspaceNavigation extends Service implements UiWorkspace {
 
   async unarchiveSession(sessionId: SessionId): Promise<void> {
     await this.workspaces.unarchiveSession(sessionId)
+  }
+
+  /** Archive every unarchived Session of one Workspace (dsh 0.3.0 UiWorkspace member). */
+  async archiveAllSessions(workspaceId: WorkspaceId): Promise<readonly SessionId[]> {
+    const archived = await this.workspaces.archiveAllSessions(workspaceId)
+    const current = this.mainReference?.sessionId
+    if (current !== undefined && archived.includes(current)) this.clearMain()
+    return archived
   }
 
   async pinSession(sessionId: SessionId): Promise<void> {
@@ -469,7 +526,13 @@ export class YaWorkspaceNavigation extends Service implements UiWorkspace {
     beforeOpen?: (sessionId: SessionId) => void,
   ): void {
     signal.throwIfAborted()
-    const reference = this.sessions.retain(target, { source: 'mainView' })
+    // dsh 0.2.3: retaining for the main view no longer implies the
+    // conversation facet (the reading records follow `retainedFacets`), so ask
+    // for it explicitly or unread completion reminders never attach.
+    const reference = this.sessions.retain(target, {
+      source: 'mainView',
+      facets: { conversation: true },
+    })
     try {
       signal.throwIfAborted()
       beforeOpen?.(reference.sessionId)

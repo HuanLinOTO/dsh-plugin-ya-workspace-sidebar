@@ -52,6 +52,9 @@ export declare class YaWorkspaceNavigation extends Service implements UiWorkspac
     private readonly connecting;
     private readonly lifetime;
     private readonly selection;
+    /** Last New Session request the Host refused, shown by the sidebar. */
+    private startFailure;
+    private readonly failureListeners;
     private mainReference;
     /**
      * @param ctx - Client root Context.
@@ -64,6 +67,18 @@ export declare class YaWorkspaceNavigation extends Service implements UiWorkspac
     get currentSessionId(): SessionId | undefined;
     /** Observe the current selection (the sidebar's blank-row filter and highlight). */
     subscribeSelection(listener: () => void): () => void;
+    /** @returns the last refused New Session request's message, or undefined. */
+    getStartFailure(): string | undefined;
+    /** Observe refusals of New Session requests (the sidebar notice). */
+    subscribeStartFailure(listener: () => void): () => void;
+    /** Clear the notice once the sidebar showed it. */
+    dismissStartFailure(): void;
+    /**
+     * Publish a refused New Session request. Without this the only trace is a
+     * console warning, so a click that cannot create anything looks dead.
+     * @param reason - the Host, transport, or navigation error.
+     */
+    private reportStartFailure;
     connectWorkspace(workspaceId: WorkspaceId, options?: Pick<StartSessionOptions, 'agentPreset'>): Promise<SessionId>;
     /**
      * @param reuse - preset for the reused or created blank; absent creates a fresh Session.
@@ -94,6 +109,8 @@ export declare class YaWorkspaceNavigation extends Service implements UiWorkspac
         readonly stopActivity?: boolean;
     }): Promise<void>;
     unarchiveSession(sessionId: SessionId): Promise<void>;
+    /** Archive every unarchived Session of one Workspace (dsh 0.3.0 UiWorkspace member). */
+    archiveAllSessions(workspaceId: WorkspaceId): Promise<readonly SessionId[]>;
     pinSession(sessionId: SessionId): Promise<void>;
     unpinSession(sessionId: SessionId): Promise<void>;
     pickDirectory(): Promise<string | null>;

@@ -26,6 +26,10 @@ import { WorkspaceSidebar } from './WorkspaceSidebar.tsx'
  */
 export const inject = [
   'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'layout',
+  // dsh 0.2.3: the unified status table (running / pending / completionUnread /
+  // completionFailed) moved out of ui-session into its own plugin and is now a
+  // required injection — `useSessionStatus` reads it.
+  'uiSession.sessionStatus',
 ]
 
 /** Register the sidebar browser and conversation hero picker. */
@@ -81,6 +85,12 @@ export function apply(ctx: Context): void {
   const currentSession: HostObservable<SessionId | undefined> = {
     getSnapshot: () => navigation.currentSessionId,
     subscribe: listener => navigation.subscribeSelection(listener),
+  }
+  // A refused New Session request has no other visible trace: the sidebar
+  // shows this message instead of a click that silently does nothing.
+  const startFailure: HostObservable<string | undefined> = {
+    getSnapshot: () => navigation.getStartFailure(),
+    subscribe: listener => navigation.subscribeStartFailure(listener),
   }
 
   const searchSessions: SidebarInjected['searchSessions'] = async (query, signal) => {
@@ -138,7 +148,8 @@ export function apply(ctx: Context): void {
         console.warn('reveal request rejected:', reason)
       }
     },
-    hooks: { directoryFlow: sidebarFlow, currentSession },
+    dismissStartFailure: () => { navigation.dismissStartFailure() },
+    hooks: { directoryFlow: sidebarFlow, currentSession, startFailure },
   })
   const pickerInjected = (): PickerInjected => ({
     createWorkspace,
@@ -147,7 +158,16 @@ export function apply(ctx: Context): void {
 
   ctx.slots.inject('sidebar.workspaces', () => ctx.slots.register({
     name: 'sidebar.workspaces',
-    children: { 'sidebar.workspaces.directoryFlow': { kind: 'single', scope: 'root' } },
+    children: {
+      'sidebar.workspaces.directoryFlow': { kind: 'single', scope: 'root' },
+      // dsh 0.2.3 (directory-picker Remote refactor): ui-directory-picker-browse
+      // registers into all three directory-flow holes as one transactional
+      // effect, and the third hole used to be declared by the official picker
+      // seat this bundle disables. Keep a stand-in alive on this always-mounted
+      // slot or the whole transaction stalls and the add-workspace entries
+      // never mount.
+      'workspace.picker.directoryFlow': { kind: 'single', scope: 'root' },
+    },
     inject: sidebarInjected,
     locale: NS,
   }, WorkspaceSidebar))
