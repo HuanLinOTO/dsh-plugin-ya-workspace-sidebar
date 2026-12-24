@@ -5,7 +5,7 @@ import type {
 } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ClientRemote, DirectoryListing, RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type {
-  IWorkspaces, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
+  EnvironmentId, EnvironmentResource, EnvironmentView, IWorkspaces, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -13,6 +13,7 @@ import { YaWorkspaceNavigation } from '../src/client/navigation.ts'
 
 const sid = (value: string) => value as SessionId
 const wid = (value: string) => value as WorkspaceId
+const eid = (value: string) => value as EnvironmentId
 
 /** Structural Remote failure for wire-error mapping tests (codes are test-local). */
 const failure = (code: string, message: string): RemoteFailure =>
@@ -43,6 +44,7 @@ function workspace(
 ): WorkspaceView {
   return {
     workspaceId: wid(id),
+    defaultEnvironmentId: eid(`env-${id}`),
     path: `/w/${id}`,
     title: id,
     sessionIds,
@@ -151,6 +153,8 @@ class FakeSessions {
 
 class FakeWorkspaces {
   readonly list: MutableSource<WorkspaceSnapshot>
+  readonly environments: MutableSource<readonly EnvironmentView[]>
+  readonly unavailableDirectories: MutableSource<ReadonlySet<string>>
   readonly archiveCalls: SessionId[] = []
   /** Default-Workspace bootstrap results, served in order. */
   readonly initializeDefaultResults: Array<WorkspaceView | undefined> = []
@@ -158,6 +162,17 @@ class FakeWorkspaces {
 
   constructor(initial: WorkspaceSnapshot) {
     this.list = new MutableSource(initial)
+    this.environments = new MutableSource<readonly EnvironmentView[]>([])
+    this.unavailableDirectories = new MutableSource<ReadonlySet<string>>(new Set())
+  }
+
+  updateEnvironment(environmentId: EnvironmentId, resources: readonly EnvironmentResource[]): Promise<EnvironmentView> {
+    const now = '2026-01-01T00:00:00.000Z'
+    return Promise.resolve({ environmentId, resources, createdAt: now, updatedAt: now })
+  }
+
+  checkResources(_resources: readonly EnvironmentResource[]): Promise<boolean> {
+    return Promise.resolve(true)
   }
 
   archiveSession(sessionId: SessionId): Promise<void> {

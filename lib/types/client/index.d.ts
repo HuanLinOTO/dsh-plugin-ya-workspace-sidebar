@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 /**
  * Services required by the replacement client entries. `remote` and
- * `remote.directoryPicker` feed the uiWorkspace stand-in's directory picking.
+ * `remote:directoryPicker` feed the uiWorkspace stand-in's directory picking.
  */
 export declare const inject: string[];
 /** Register the sidebar browser and conversation hero picker. */

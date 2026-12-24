@@ -286,6 +286,15 @@ export class YaWorkspaceNavigation extends Service implements UiWorkspace {
     return this.openWorkspaceSession(workspaceId, beforeOpen, options)
   }
 
+  /**
+   * Required by dsh 0.4.0-alpha.1 `UiWorkspace`: the official ui-workspace
+   * Edit workspace dialog is disabled by this bundle, and workspace renaming
+   * stays inline inside `WorkspaceSidebar`.
+   */
+  editProject(_workspaceId: WorkspaceId): void {
+    // No-op: replacement sidebar has no Edit workspace dialog.
+  }
+
   private async openWorkspaceSession(
     workspaceId: WorkspaceId,
     beforeOpen: ((sessionId: SessionId) => void) | undefined,

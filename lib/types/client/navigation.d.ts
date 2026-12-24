@@ -100,6 +100,12 @@ export declare class YaWorkspaceNavigation extends Service implements UiWorkspac
     private restoreBlank;
     openSession(target: SessionTarget): void;
     openWorkspace(workspaceId: WorkspaceId, beforeOpen?: (sessionId: SessionId) => void, options?: Pick<StartSessionOptions, 'agentPreset'>): Promise<void>;
+    /**
+     * Required by dsh 0.4.0-alpha.1 `UiWorkspace`: the official ui-workspace
+     * Edit workspace dialog is disabled by this bundle, and workspace renaming
+     * stays inline inside `WorkspaceSidebar`.
+     */
+    editProject(_workspaceId: WorkspaceId): void;
     private openWorkspaceSession;
     forkSession(sessionId: SessionId, onCreated?: (childId: SessionId) => void, options?: Pick<Parameters<ISessions['fork']>[0], 'allowMigration'>): Promise<SessionId>;
     startSession(workspaceId?: WorkspaceId, options?: StartSessionOptions): void;

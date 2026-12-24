@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { EnvironmentId, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   applyPinned, deriveRecent, deriveWorkspaceGroups, deriveWorkspaceSessionGroups, deriveWorkspaceSessions,
@@ -11,6 +11,7 @@ import {
 
 const sid = (value: string) => value as SessionId
 const wid = (value: string) => value as WorkspaceId
+const eid = (value: string) => value as EnvironmentId
 const NO_PENDING: PendingInteractionMap = new Map()
 
 function session(id: string, updatedAt: number, overrides: Partial<SessionSummary> = {}): SessionSummary {
@@ -38,6 +39,7 @@ function list(rows: SessionSummary[], current?: SessionId): SessionListView {
 const workspaces: WorkspaceView[] = [
   {
     workspaceId: wid('alpha'),
+    defaultEnvironmentId: eid('env-alpha'),
     title: 'Alpha',
     path: 'C:/alpha',
     createdAt: '2026-08-01T00:00:00.000Z',
@@ -46,6 +48,7 @@ const workspaces: WorkspaceView[] = [
   },
   {
     workspaceId: wid('beta'),
+    defaultEnvironmentId: eid('env-beta'),
     title: 'Beta',
     path: 'C:/beta',
     createdAt: '2026-08-02T00:00:00.000Z',
@@ -84,7 +87,7 @@ describe('sidebar projections', () => {
     // `delta` omits `createdAt` through a cast: the wire type now requires it,
     // but the projection still owes the defensive undefined-fallback branch.
     const empty: WorkspaceView[] = [
-      { workspaceId: wid('gamma'), title: 'Gamma', path: 'C:/gamma', createdAt: '2026-08-03T00:00:00.000Z', updatedAt: '2026-08-03T00:00:00.000Z', sessionIds: [] },
+      { workspaceId: wid('gamma'), defaultEnvironmentId: eid('env-gamma'), title: 'Gamma', path: 'C:/gamma', createdAt: '2026-08-03T00:00:00.000Z', updatedAt: '2026-08-03T00:00:00.000Z', sessionIds: [] },
       { workspaceId: wid('delta'), title: 'Delta', path: 'C:/delta', sessionIds: [] } as unknown as WorkspaceView,
     ]
     const result = deriveWorkspaces(list([]), empty, [])
@@ -116,7 +119,7 @@ describe('sidebar projections', () => {
   it('trails undated workspace rows without a date header', () => {
     // `delta` omits `createdAt` through a cast (see the fallback test above).
     const empty: WorkspaceView[] = [
-      { workspaceId: wid('gamma'), title: 'Gamma', path: 'C:/gamma', createdAt: '2026-08-03T00:00:00.000Z', updatedAt: '2026-08-03T00:00:00.000Z', sessionIds: [] },
+      { workspaceId: wid('gamma'), defaultEnvironmentId: eid('env-gamma'), title: 'Gamma', path: 'C:/gamma', createdAt: '2026-08-03T00:00:00.000Z', updatedAt: '2026-08-03T00:00:00.000Z', sessionIds: [] },
       { workspaceId: wid('delta'), title: 'Delta', path: 'C:/delta', sessionIds: [] } as unknown as WorkspaceView,
     ]
     const now = Date.parse('2026-08-10T12:00:00.000Z')
@@ -218,6 +221,7 @@ describe('deriveWorkspaceSessionGroups', () => {
   const groupedWorkspaces: WorkspaceView[] = [
     {
       workspaceId: wid('alpha'),
+      defaultEnvironmentId: eid('env-alpha'),
       title: 'Alpha',
       path: 'C:/alpha',
       createdAt: '2026-08-01T00:00:00.000Z',
@@ -226,6 +230,7 @@ describe('deriveWorkspaceSessionGroups', () => {
     },
     {
       workspaceId: wid('beta'),
+      defaultEnvironmentId: eid('env-beta'),
       title: 'Beta',
       path: 'C:/beta',
       createdAt: '2026-08-02T00:00:00.000Z',
@@ -257,6 +262,7 @@ describe('deriveWorkspaceSessionGroups', () => {
     ]
     const workspacesToday: WorkspaceView[] = [{
       workspaceId: wid('alpha'),
+      defaultEnvironmentId: eid('env-alpha'),
       title: 'Alpha',
       path: 'C:/alpha',
       createdAt: '2026-08-01T00:00:00.000Z',
@@ -312,6 +318,7 @@ describe('deriveWorkspaceSessionGroups', () => {
     // Replace a-old in the workspace with a-future so it's actually visible.
     const workspacesWithFuture: WorkspaceView[] = [{
       workspaceId: wid('alpha'),
+      defaultEnvironmentId: eid('env-alpha'),
       title: 'Alpha',
       path: 'C:/alpha',
       createdAt: '2026-08-01T00:00:00.000Z',

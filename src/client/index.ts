@@ -22,14 +22,14 @@ import { WorkspaceSidebar } from './WorkspaceSidebar.tsx'
 
 /**
  * Services required by the replacement client entries. `remote` and
- * `remote.directoryPicker` feed the uiWorkspace stand-in's directory picking.
+ * `remote:directoryPicker` feed the uiWorkspace stand-in's directory picking.
  */
 export const inject = [
-  'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'layout',
+  'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote:directoryPicker', 'layout',
   // dsh 0.2.3: the unified status table (running / pending / completionUnread /
   // completionFailed) moved out of ui-session into its own plugin and is now a
   // required injection — `useSessionStatus` reads it.
-  'uiSession.sessionStatus',
+  'uiSession:sessionStatus',
 ]
 
 /** Register the sidebar browser and conversation hero picker. */
