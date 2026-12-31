@@ -11,6 +11,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: pulls the SlotRegistry service merge (ctx.slots).
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionSearchItem } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PickerInjected, SessionPaths, SidebarInjected } from './contract.ts'
 import { dicts } from './dictionaries.ts'
@@ -94,9 +95,13 @@ export function apply(ctx: Context): void {
   }
 
   const searchSessions: SidebarInjected['searchSessions'] = async (query, signal) => {
-    const result = await ctx.sessions.search(query, signal)
-    if (!result.ok) throw new Error(result.error.message)
-    return result.value
+    const items: SessionSearchItem[] = []
+    let hasMore = false
+    for await (const frame of ctx.sessions.searchStream({ query }, signal)) {
+      if (frame.type === 'matches') items.push(...frame.items)
+      else if (frame.type === 'done') hasMore = frame.hasMore
+    }
+    return { items, hasMore }
   }
   const sidebarInjected = (): SidebarInjected => ({
     startSession: workspaceId => { navigation.startSession(workspaceId) },

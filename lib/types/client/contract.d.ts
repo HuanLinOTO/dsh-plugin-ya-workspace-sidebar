@@ -1,6 +1,6 @@
 /** Slot contracts and injected Host actions for ya-workspace-sidebar. */
 import type { HostObservable, PropsLocale, PropsRenderSlots, PropsRuntime, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots';
-import type { SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client';
+import type { SessionSearchItem } from '@deepseek-ai/dsh-api-session-controller/client';
 import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
 import type { YaWorkspaceKey } from './locales.ts';
@@ -58,7 +58,7 @@ export type SidebarInjected = DirectoryInjected & {
     startSession: (workspaceId?: WorkspaceId) => void;
     open: (sessionId: SessionId) => void;
     searchSessions: (query: string, signal: AbortSignal) => Promise<{
-        items: readonly SessionSearchResultItem[];
+        items: readonly SessionSearchItem[];
         hasMore: boolean;
     }>;
     searchResultLimit: number;

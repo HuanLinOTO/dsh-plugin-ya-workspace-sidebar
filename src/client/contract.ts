@@ -2,7 +2,7 @@
 import type {
   HostObservable, PropsLocale, PropsRenderSlots, PropsRuntime, SnapshotSelectorHook,
 } from '@deepseek-ai/dsh-client-ui-slots'
-import type { SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionSearchItem } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {
   WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
@@ -71,7 +71,7 @@ export type SidebarInjected = DirectoryInjected & {
   searchSessions: (
     query: string,
     signal: AbortSignal,
-  ) => Promise<{ items: readonly SessionSearchResultItem[]; hasMore: boolean }>
+  ) => Promise<{ items: readonly SessionSearchItem[]; hasMore: boolean }>
   searchResultLimit: number
   renameSession: (sessionId: SessionId, title: string) => Promise<void>
   forkSession: (sessionId: SessionId) => void
